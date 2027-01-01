@@ -206,4 +206,54 @@ describe('custom resolver', function() {
     expect(anotherRef?.json()).toEqual({ anotherRef: 'value', 'x-parser-schema-id': '<anonymous-schema-2>' });
     expect(anotherRef?.json('$ref' as any)).toBeUndefined();
   });
+
+  it('should prioritize resolver with lower order, including order 0', async function() {
+    const firstResolver = jest.fn(() => '{"type": "string"}');
+    const secondResolver = jest.fn(() => '{"type": "integer"}');
+    const parser = new Parser();
+
+    const documentRaw = {
+      asyncapi: '2.0.0',
+      info: {
+        title: 'Resolver priority test',
+        version: '1.0',
+      },
+      channels: {
+        channel: {
+          publish: {
+            operationId: 'publish',
+            message: {
+              payload: {
+                $ref: 'customProtocol:///someRef'
+              }
+            }
+          },
+        }
+      },
+    };
+    const { document } = await parser.parse(documentRaw, {
+      __unstable: {
+        resolver: {
+          resolvers: [
+            {
+              schema: 'customProtocol',
+              order: 1,
+              read: secondResolver,
+            },
+            {
+              schema: 'customProtocol',
+              order: 0,
+              read: firstResolver,
+            },
+          ]
+        }
+      }
+    });
+
+    expect(document).toBeInstanceOf(AsyncAPIDocumentV2);
+    const payload = document?.channels().get('channel')?.operations().get('publish')?.messages()[0]?.payload();
+    expect(payload?.json().type).toEqual('string');
+    expect(firstResolver).toHaveBeenCalled();
+    expect(secondResolver).not.toHaveBeenCalled();
+  });
 });

@@ -22,7 +22,7 @@ export function createResolver(options: ResolverOptions = {}): SpectralResolver 
     ...(options.resolvers || [])
   ].map(r => ({ 
     ...r,
-    order: r.order || Number.MAX_SAFE_INTEGER,
+    order: r.order ?? Number.MAX_SAFE_INTEGER,
     canRead: typeof r.canRead === 'undefined' ? true: r.canRead, 
   }));
   const availableSchemas = [...new Set(availableResolvers.map(r => r.schema))];
